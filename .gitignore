@@ -1,0 +1,13 @@
+# Datos del dataset (descargar desde Kaggle, ver README)
+datos/
+
+# Bloques y metadatos de HDFS generados por el cluster
+data/
+
+# Checkpoints de Jupyter y cache de Python
+.ipynb_checkpoints/
+.Trash-*/
+__pycache__/
+
+# Copia suelta del notebook (el oficial está en notebooks/)
+/01_exploracion.ipynb

@@ -1,0 +1,13 @@
+<?xml version="1.0"?>
+<configuration>
+
+    <!--
+        HDFS será el filesystem por defecto.
+        Todos los nodos resolverán "hdfs://namenode:9000"
+    -->
+    <property>
+        <name>fs.defaultFS</name>
+        <value>hdfs://namenode:9000</value>
+    </property>
+
+</configuration>

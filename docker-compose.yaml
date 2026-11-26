@@ -1,0 +1,218 @@
+services:
+
+  # =========================================================
+  # SERVIDOR 1
+  # NameNode + Spark Master
+  # =========================================================
+
+  namenode:
+    image: apache/hadoop:3.5.0
+    container_name: namenode
+    hostname: namenode
+    user: root
+
+    volumes:
+      - ./config/hadoop:/opt/hadoop/etc/hadoop:ro
+      - ./data/namenode:/data/nn
+      - ./datos:/input
+
+    ports:
+      - "9870:9870"
+      - "9000:9000"
+
+    command:
+      - /bin/bash
+      - -c
+      - |
+        if [ ! -f /data/nn/current/VERSION ]; then
+          echo "Formateando NameNode..."
+          hdfs namenode -format -force -nonInteractive
+        fi
+
+        echo "Iniciando NameNode..."
+        exec hdfs namenode
+
+    networks:
+      - bigdata
+
+
+  spark-master:
+    image: apache/spark:3.5.9-scala2.12-java17-python3-ubuntu
+    container_name: spark-master
+    hostname: spark-master
+
+    depends_on:
+      - namenode
+
+    volumes:
+      - ./config/hadoop:/opt/hadoop/etc/hadoop:ro
+      - ./apps:/workspace/apps
+
+    ports:
+      - "8080:8080"
+      - "7077:7077"
+
+    environment:
+      HADOOP_CONF_DIR: /opt/hadoop/etc/hadoop
+
+    command:
+      - /opt/spark/bin/spark-class
+      - org.apache.spark.deploy.master.Master
+
+    networks:
+      - bigdata
+
+
+  # =========================================================
+  # SERVIDOR 2
+  # DataNode 1 + Spark Worker 1
+  # =========================================================
+
+  datanode1:
+    image: apache/hadoop:3.5.0
+    container_name: datanode1
+    hostname: datanode1
+    user: root
+
+    depends_on:
+      - namenode
+
+    volumes:
+      - ./config/hadoop:/opt/hadoop/etc/hadoop:ro
+      - ./data/datanode1:/data/dn
+
+    command:
+      - /bin/bash
+      - -c
+      - |
+        echo "Iniciando DataNode 1..."
+        exec hdfs datanode
+
+    networks:
+      - bigdata
+
+
+  spark-worker1:
+    image: apache/spark:3.5.9-scala2.12-java17-python3-ubuntu
+    container_name: spark-worker1
+    hostname: spark-worker1
+
+    depends_on:
+      - spark-master
+      - datanode1
+
+    volumes:
+      - ./config/hadoop:/opt/hadoop/etc/hadoop:ro
+      - ./apps:/workspace/apps
+
+    environment:
+      HADOOP_CONF_DIR: /opt/hadoop/etc/hadoop
+
+    command:
+      - /opt/spark/bin/spark-class
+      - org.apache.spark.deploy.worker.Worker
+      - spark://spark-master:7077
+
+    networks:
+      - bigdata
+
+
+  # =========================================================
+  # SERVIDOR 3
+  # DataNode 2 + Spark Worker 2
+  # =========================================================
+
+  datanode2:
+    image: apache/hadoop:3.5.0
+    container_name: datanode2
+    hostname: datanode2
+    user: root
+
+    depends_on:
+      - namenode
+
+    volumes:
+      - ./config/hadoop:/opt/hadoop/etc/hadoop:ro
+      - ./data/datanode2:/data/dn
+
+    command:
+      - /bin/bash
+      - -c
+      - |
+        echo "Iniciando DataNode 2..."
+        exec hdfs datanode
+
+    networks:
+      - bigdata
+
+
+  spark-worker2:
+    image: apache/spark:3.5.9-scala2.12-java17-python3-ubuntu
+    container_name: spark-worker2
+    hostname: spark-worker2
+
+    depends_on:
+      - spark-master
+      - datanode2
+
+    volumes:
+      - ./config/hadoop:/opt/hadoop/etc/hadoop:ro
+      - ./apps:/workspace/apps
+
+    environment:
+      HADOOP_CONF_DIR: /opt/hadoop/etc/hadoop
+
+    command:
+      - /opt/spark/bin/spark-class
+      - org.apache.spark.deploy.worker.Worker
+      - spark://spark-master:7077
+
+    networks:
+      - bigdata
+
+
+  # =========================================================
+  # JUPYTER + PYSPARK
+  # =========================================================
+
+  jupyter:
+    build:
+      context: .
+      dockerfile: Dockerfile.jupyter
+
+    container_name: jupyter
+    hostname: jupyter
+
+    depends_on:
+      - spark-master
+
+    volumes:
+      - ./config/hadoop:/opt/hadoop/etc/hadoop:ro
+      - ./apps:/workspace/apps
+      - ./notebooks:/workspace/notebooks
+
+    ports:
+      - "8889:8888"
+
+    environment:
+      HADOOP_CONF_DIR: /opt/hadoop/etc/hadoop
+
+    command:
+      - jupyter
+      - lab
+      - --ip=0.0.0.0
+      - --port=8888
+      - --no-browser
+      - --ServerApp.token=
+
+    networks:
+      - bigdata
+
+
+# ===========================================================
+# RED
+# ===========================================================
+
+networks:
+  bigdata:
+    driver: bridge

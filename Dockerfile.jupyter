@@ -1,0 +1,24 @@
+FROM apache/spark:3.5.9-scala2.12-java17-python3-ubuntu
+
+USER root
+
+RUN pip install --no-cache-dir \
+    jupyterlab \
+    ipykernel \
+    pandas \
+    numpy \
+    matplotlib
+
+RUN mkdir -p /workspace \
+    && chown -R spark:spark /workspace
+
+WORKDIR /workspace
+
+ENV HOME=/workspace
+ENV PYTHONPATH=/opt/spark/python:/opt/spark/python/lib/py4j-0.10.9.7-src.zip
+
+USER spark
+
+RUN python3 -m ipykernel install --user \
+    --name pyspark \
+    --display-name "PySpark 3.5.9"
