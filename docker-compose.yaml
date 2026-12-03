@@ -172,6 +172,30 @@ services:
 
 
   # =========================================================
+  # CASSANDRA (capa de servicio: consultas por tarjeta)
+  # =========================================================
+
+  cassandra:
+    image: cassandra:4.1
+    container_name: cassandra
+    hostname: cassandra
+
+    ports:
+      - "9042:9042"
+
+    environment:
+      CASSANDRA_CLUSTER_NAME: "FraudeCluster"
+      MAX_HEAP_SIZE: "512M"
+      HEAP_NEWSIZE: "100M"
+
+    volumes:
+      - ./data/cassandra:/var/lib/cassandra
+
+    networks:
+      - bigdata
+
+
+  # =========================================================
   # JUPYTER + PYSPARK
   # =========================================================
 
@@ -185,6 +209,7 @@ services:
 
     depends_on:
       - spark-master
+      - cassandra
 
     volumes:
       - ./config/hadoop:/opt/hadoop/etc/hadoop:ro

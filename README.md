@@ -108,7 +108,7 @@ La carpeta `datos/` se monta dentro del contenedor `namenode` en la ruta `/input
 docker compose up -d --build
 ```
 
-La primera vez tarda varios minutos porque descarga las imágenes. Comprobar que los 7 contenedores estén corriendo:
+La primera vez tarda varios minutos porque descarga las imágenes. Comprobar que los 8 contenedores estén corriendo (NameNode, 2 DataNodes, Spark Master, 2 Workers, Cassandra y Jupyter):
 
 ```bash
 docker compose ps
@@ -142,6 +142,8 @@ El último comando debe mostrar los dos archivos. Para salir del contenedor: `ex
 | Spark Master | http://localhost:8080 | 2 workers en estado `ALIVE` |
 | Jupyter Lab | http://localhost:8889 | Se abre sin pedir contraseña |
 
+Cassandra tarda alrededor de 1 minuto en iniciar después de levantar el cluster.
+
 ### 7. Ejecutar los notebooks
 
 Abrir Jupyter en http://localhost:8889, entrar a `notebooks/` y ejecutar en orden:
@@ -149,8 +151,14 @@ Abrir Jupyter en http://localhost:8889, entrar a `notebooks/` y ejecutar en orde
 | Notebook | Contenido |
 |---|---|
 | `01_exploracion.ipynb` | Conexión al cluster, exploración del dataset y primeros patrones |
+| `02_patrones.ipynb` | Cálculo de los 4 patrones, nivel de riesgo y evaluación (precision/recall). Guarda el resultado en HDFS como Parquet |
+| `03_cassandra_dashboard.ipynb` | Carga en Cassandra, comparación de tiempos HDFS vs Cassandra, buscador por tarjeta y dashboard |
 
-> Usar el kernel **PySpark 3.5.9**. Si una celda falla al crear la sesión de Spark, reiniciar el kernel (*Kernel → Restart Kernel*) y ejecutar de nuevo.
+En cada notebook: *Kernel → Restart Kernel and Run All Cells*.
+
+> - Usar el kernel **PySpark 3.5.9**.
+> - **Apagar el kernel de un notebook antes de abrir el siguiente** (*Kernel → Shut Down Kernel*): cada sesión de Spark ocupa todos los núcleos del cluster y la siguiente queda esperando.
+> - Si una celda falla al crear la sesión de Spark, reiniciar el kernel y ejecutar de nuevo.
 
 ### Detener el cluster
 
@@ -179,7 +187,51 @@ Carpetas generadas localmente (no incluidas en el repositorio): `datos/` (CSV de
 
 ## Resultados
 
-*En desarrollo.*
+### Dashboard
+
+![Dashboard](notebooks/dashboard.png)
+
+### Datos
+
+El dataset completo tiene **9.651 fraudes de 1.852.394 transacciones (0,52%)**. Ese es el punto de comparación: elegir transacciones al azar encontraría fraude el 0,52% de las veces. Por el fuerte desbalance de clases, el sistema se evalúa con **precision** y **recall**, no con el porcentaje de acierto.
+
+- El fraude se concentra en compras por internet (`shopping_net`, `misc_net`) y en supermercados (`grocery_pos`).
+- El fraude se dispara entre las **22:00 y las 03:00** (~1,3–2,6% de las transacciones, contra ~0,1% el resto del día).
+- El monto promedio de un fraude es ~8 veces el de una compra normal, pero las compras más grandes del dataset son legítimas.
+
+### Evaluación de las reglas
+
+| Regla | Precision | Recall |
+|---|---|---|
+| P1 Zona inusual | 0,6% | 0,6% |
+| P2 Ráfaga | 2,0% | 17,1% |
+| P3 Prueba de tarjeta | 9,9% | 20,6% |
+| P4 Monto anómalo | 15,9% | 42,4% |
+| Contexto nocturno | 1,9% | 84,6% |
+| **Riesgo ALTO (2 o más señales)** | **12,2%** | **52,3%** |
+| Riesgo MEDIO o ALTO | 1,7% | 93,5% |
+
+| Nivel de riesgo | Transacciones | % de fraude |
+|---|---|---|
+| Bajo | 1.325.561 | 0,05% |
+| Medio | 485.620 | 0,82% |
+| **Alto** | **41.213** | **12,24%** |
+
+- El nivel **alto** tiene **~23 veces más fraude** que el promedio y detecta **más de la mitad** de los fraudes, marcando solo el 2,2% de las transacciones.
+- **Combinar señales funciona mejor** que cualquier regla por separado: el horario nocturno solo no sirve (precision 1,9%), pero sumado a otro patrón es muy efectivo.
+- **P1 (zona inusual) no aportó:** su precision es igual a elegir al azar. En este dataset la distancia al comercio no se relaciona con el fraude.
+
+### HDFS vs Cassandra: buscar el historial de una tarjeta
+
+| Método | Filas | Tiempo |
+|---|---|---|
+| HDFS (CSV) + Spark | 2.192 | 5,47 s |
+| HDFS (Parquet) + Spark | 2.192 | 0,93 s |
+| **Cassandra** | 2.192 | **0,076 s** |
+
+Cassandra responde **~70 veces más rápido** que leer el CSV desde HDFS, porque va directo a la partición de la tarjeta en vez de recorrer todos los datos. Por eso **HDFS + Spark** se usa para procesar el dataset completo y **Cassandra** para consultar tarjetas puntuales. Spark cargó las 1,85 millones de transacciones en Cassandra en 54 segundos.
+
+> El sistema identifica transacciones **potencialmente** fraudulentas: las alertas son para revisión, no una confirmación de fraude.
 
 ---
 

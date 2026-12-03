@@ -7,7 +7,8 @@ RUN pip install --no-cache-dir \
     ipykernel \
     pandas \
     numpy \
-    matplotlib
+    matplotlib \
+    cassandra-driver
 
 RUN mkdir -p /workspace \
     && chown -R spark:spark /workspace
