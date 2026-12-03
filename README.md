@@ -158,7 +158,6 @@ En cada notebook: *Kernel → Restart Kernel and Run All Cells*.
 Antes de abrir el siguiente, apagar el kernel del anterior (*Kernel → Shut Down Kernel*). Si un notebook se queda pegado al crear la sesión de Spark (mensajes `Initial job has not accepted any resources`), es porque el notebook anterior sigue ocupando el cluster: apagar su kernel y la celda continuará sola.
 
 > - Usar el kernel **PySpark 3.5.9**.
-> - **Apagar el kernel de un notebook antes de abrir el siguiente** (*Kernel → Shut Down Kernel*): cada sesión de Spark ocupa todos los núcleos del cluster y la siguiente queda esperando.
 > - Si una celda falla al crear la sesión de Spark, reiniciar el kernel y ejecutar de nuevo.
 
 ### Detener el cluster
