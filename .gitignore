@@ -8,6 +8,3 @@ data/
 .ipynb_checkpoints/
 .Trash-*/
 __pycache__/
-
-# Copia suelta del notebook (el oficial está en notebooks/)
-/01_exploracion.ipynb
